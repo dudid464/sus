@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>מחשבון פשוט</title>
+  <style>
+    body {
+      background: #f3f4f6;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      min-height:100vh;
+      margin:0;
+      padding:20px;
+      font-family: Arial, sans-serif;
+      direction: rtl;
+    }
+    .calc {
+      width: 360px;
+      max-width: 95vw;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+      padding: 18px;
+    }
+    .display {
+      background: #0b1220;
+      color: #fff;
+      border-radius: 8px;
+      padding: 14px;
+      text-align: left;
+      font-size: 26px;
+      min-height:56px;
+      word-wrap:break-word;
+    }
+    .keys {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(4,1fr);
+      gap:10px;
+    }
+    button {
+      padding: 14px;
+      font-size: 18px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button.op { background:#f0f5ff; }
+    button.eq { background:#0b84ff; color:#fff; grid-column: span 2; }
+    button.clear { background:#ffecec; }
+    button.num { background:#f7f7fb; }
+  </style>
+</head>
+<body>
+  <div class="calc">
+    <div class="display" id="display">0</div>
+    <div class="keys">
+      <button class="clear" data-action="clear">C</button>
+      <button data-action="back">⌫</button>
+      <button data-action="percent" class="op">%</button>
+      <button data-action="divide" class="op">÷</button>
+      <button class="num" data-num="7">7</button>
+      <button class="num" data-num="8">8</button>
+      <button class="num" data-num="9">9</button>
+      <button data-action="multiply" class="op">×</button>
+      <button class="num" data-num="4">4</button>
+      <button class="num" data-num="5">5</button>
+      <button class="num" data-num="6">6</button>
+      <button data-action="minus" class="op">−</button>
+      <button class="num" data-num="1">1</button>
+      <button class="num" data-num="2">2</button>
+      <button class="num" data-num="3">3</button>
+      <button data-action="plus" class="op">+</button>
+      <button data-action="plusminus" class="op">±</button>
+      <button class="num" data-num="0">0</button>
+      <button data-action="dot" class="num">.</button>
+      <button class="eq" data-action="equals">=</button>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const display = document.getElementById('display');
+      let current = '0';
+      let previous = null;
+      let operator = null;
+      let waitingForNewNumber = false;
+
+      function updateDisplay() {
+        display.textContent = current;
+      }
+
+      function inputDigit(d) {
+        if (waitingForNewNumber) {
+          current = d;
+          waitingForNewNumber = false;
+        } else {
+          if (current === '0' && d !== '.') current = d;
+          else current = current + d;
+        }
+      }
+
+      function inputDot() {
+        if (waitingForNewNumber) {
+          current = '0.';
+          waitingForNewNumber = false;
+          return;
+        }
+        if (!current.includes('.')) {
+          current += '.';
+        }
+      }
+
+      function clearAll() {
+        current = '0';
+        previous = null;
+        operator = null;
+        waitingForNewNumber = false;
+      }
+
+      function backspace() {
+        if (waitingForNewNumber) return;
+        if (current.length <= 1) current = '0';
+        else current = current.slice(0, -1);
+      }
+
+      function handleOperator(nextOperator) {
+        const inputValue = parseFloat(current);
+        if (operator && waitingForNewNumber) {
+          operator = nextOperator;
+          return;
+        }
+        if (previous == null && !isNaN(inputValue)) {
+          previous = inputValue;
+        } else if (operator) {
+          const result = performCalculation(operator, previous, inputValue);
+          previous = result;
+          current = String(result);
+        }
+        operator = nextOperator;
+        waitingForNewNumber = true;
+      }
+
+      function performCalculation(op, a, b) {
+        switch(op) {
+          case '+': return a + b;
+          case '-': return a - b;
+          case '×': return a * b;
+          case '÷': return b === 0 ? 'Error' : a / b;
+          default: return b;
+        }
+      }
+
+      function calculatePercent() {
+        const val = parseFloat(current);
+        if (!isNaN(val)) current = String(val / 100);
+      }
+
+      function togglePlusMinus() {
+        if (current.startsWith('-')) current = current.slice(1);
+        else if (current !== '0') current = '-' + current;
+      }
+
+      function equals() {
+        if (operator == null || previous == null) return;
+        const inputValue = parseFloat(current);
+        const result = performCalculation(operator, previous, inputValue);
+        current = String(result);
+        previous = null;
+        operator = null;
+        waitingForNewNumber = false;
+      }
+
+      document.querySelector('.keys').addEventListener('click', function(e){
+        const target = e.target;
+        if (!target.matches('button')) return;
+        const num = target.dataset.num;
+        const action = target.dataset.action;
+        if (num !== undefined) { inputDigit(num); updateDisplay(); return; }
+        switch(action) {
+          case 'dot': inputDot(); updateDisplay(); break;
+          case 'clear': clearAll(); updateDisplay(); break;
+          case 'back': backspace(); updateDisplay(); break;
+          case 'percent': calculatePercent(); updateDisplay(); break;
+          case 'plusminus': togglePlusMinus(); updateDisplay(); break;
+          case 'plus': handleOperator('+'); break;
+          case 'minus': handleOperator('-'); break;
+          case 'multiply': handleOperator('×'); break;
+          case 'divide': handleOperator('÷'); break;
+          case 'equals': equals(); updateDisplay(); break;
+        }
+      });
+
+      updateDisplay();
+    })();
+  </script>
+</body>
+</html>
